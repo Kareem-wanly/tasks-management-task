@@ -31,4 +31,12 @@ interface BitrixOutboundOpRepositoryInterface
 
     /** Step 5.1: how many of our changes sent in [$from, $to] stand at $status. */
     public function countSentBetween(OutboundOpStatus $status, CarbonImmutable $from, CarbonImmutable $to): int;
+
+    /**
+     * Our changes sent since $from that Bitrix24 answered with something else,
+     * newest first, with who made them and the local task or project.
+     *
+     * @return Collection<int, BitrixOutboundOp>
+     */
+    public function conflictsSince(CarbonImmutable $from, int $limit): Collection;
 }

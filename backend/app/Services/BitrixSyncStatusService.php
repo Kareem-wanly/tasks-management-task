@@ -26,6 +26,7 @@ use App\Services\Contracts\BitrixSyncFailureServiceInterface;
 use App\Services\Contracts\BitrixSyncStatusServiceInterface;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Repository as Cache;
+use Illuminate\Support\Collection;
 
 final readonly class BitrixSyncStatusService implements BitrixSyncStatusServiceInterface
 {
@@ -37,6 +38,9 @@ final readonly class BitrixSyncStatusService implements BitrixSyncStatusServiceI
 
     /** How far back the conflict and unconfirmed counts look. */
     public const RECENT_HOURS = 24;
+
+    /** The most conflicts the page lists. */
+    public const CONFLICTS_LIMIT = 100;
 
     /**
      * When the last sync was asked for. Until a cursor starts after it, the
@@ -83,6 +87,11 @@ final readonly class BitrixSyncStatusService implements BitrixSyncStatusServiceI
         };
 
         return $this->status();
+    }
+
+    public function conflicts(int $days): Collection
+    {
+        return $this->outboundOps->conflictsSince(CarbonImmutable::now()->subDays($days), self::CONFLICTS_LIMIT);
     }
 
     public function retry(BitrixSyncFailure $failure): BitrixSyncFailure

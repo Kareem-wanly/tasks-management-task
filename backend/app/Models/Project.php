@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\OutboundOpEntity;
 use App\Enums\ProjectStatus;
 use App\Enums\SystemRole;
 use Illuminate\Database\Eloquent\Builder;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -70,6 +72,18 @@ class Project extends Model
     public function activityLogs(): HasMany
     {
         return $this->hasMany(ActivityLog::class);
+    }
+
+    /**
+     * Our latest change of this project sent to Bitrix24. When it ended in a
+     * conflict, someone changed the group in Bitrix24 right after us.
+     *
+     * @return HasOne<BitrixOutboundOp, $this>
+     */
+    public function latestBitrixOp(): HasOne
+    {
+        return $this->hasOne(BitrixOutboundOp::class, 'bitrix_id', 'bitrix_group_id')
+            ->ofMany(['id' => 'max'], fn (Builder $query) => $query->where('entity', OutboundOpEntity::Project->value));
     }
 
     public function hasMember(User|int $user): bool

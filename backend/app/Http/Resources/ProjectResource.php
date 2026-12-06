@@ -4,13 +4,20 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Http\Resources\Concerns\DescribesBitrixLink;
 use App\Models\Project;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin Project */
+/**
+ * @mixin Project
+ *
+ * @property Project $resource
+ */
 final class ProjectResource extends JsonResource
 {
+    use DescribesBitrixLink;
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
@@ -21,6 +28,7 @@ final class ProjectResource extends JsonResource
             'status' => $this->status,
             'start_date' => $this->start_date?->toISOString(),
             'due_date' => $this->due_date?->toISOString(),
+            'bitrix' => $this->bitrixLink($this->resource, $this->bitrix_group_id, self::BITRIX_GROUP_PATH),
             'owner' => new UserResource($this->whenLoaded('owner')),
             'members' => UserResource::collection($this->whenLoaded('members')),
             'members_count' => $this->whenCounted('members'),

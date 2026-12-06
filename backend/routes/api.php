@@ -151,6 +151,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         // 8. Bitrix24 sync status (step 5.1)
         Route::get('/bitrix/sync', [BitrixSyncController::class, 'show'])->name('bitrix-sync.show');
         Route::post('/bitrix/sync', [BitrixSyncController::class, 'start'])->middleware('throttle:6,1')->name('bitrix-sync.start');
+        Route::get('/bitrix/sync/conflicts', [BitrixSyncController::class, 'conflicts'])->name('bitrix-sync.conflicts.index');
         // Dead letters (step 5.2)
         Route::get('/bitrix/sync/failures', [BitrixSyncFailureController::class, 'index'])->name('bitrix-sync.failures.index');
         Route::post('/bitrix/sync/failures/{failure}/retry', [BitrixSyncFailureController::class, 'retry'])->middleware('throttle:30,1')->name('bitrix-sync.failures.retry');
