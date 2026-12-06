@@ -28,7 +28,7 @@ final class EloquentTaskRepository implements TaskRepositoryInterface
     /** @return LengthAwarePaginator<int, Task> */
     public function paginate(?User $visibleTo, TaskFiltersDTO $filters, int $perPage): LengthAwarePaginator
     {
-        $query = Task::with(['project', 'assignee', 'statusDefinition']);
+        $query = Task::with(['project', 'assignee', 'statusDefinition', 'latestBitrixOp']);
 
         if ($visibleTo instanceof User) {
             $query->visibleTo($visibleTo);
@@ -43,7 +43,7 @@ final class EloquentTaskRepository implements TaskRepositoryInterface
     /** @return LengthAwarePaginator<int, Task> */
     public function paginateForProject(Project $project, int $perPage): LengthAwarePaginator
     {
-        return $project->tasks()->with(['assignee', 'statusDefinition'])->latest()->paginate($perPage);
+        return $project->tasks()->with(['assignee', 'statusDefinition', 'latestBitrixOp'])->latest()->paginate($perPage);
     }
 
     public function loadForDetail(Task $task, User $viewer): Task
@@ -193,7 +193,7 @@ final class EloquentTaskRepository implements TaskRepositoryInterface
     private function detailRelations(User $viewer): array
     {
         return [
-            'project', 'assignee', 'accomplices', 'auditors', 'parent', 'statusDefinition',
+            'project', 'assignee', 'accomplices', 'auditors', 'parent', 'statusDefinition', 'latestBitrixOp',
             'subtasks' => fn ($query) => $query->with(['assignee', 'statusDefinition'])
                 ->when(! $viewer->hasRole(SystemRole::Administrator), fn ($q) => $q->visibleTo($viewer))
                 ->orderBy('id'),

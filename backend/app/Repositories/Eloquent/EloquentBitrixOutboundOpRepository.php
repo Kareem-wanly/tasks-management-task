@@ -53,4 +53,14 @@ final class EloquentBitrixOutboundOpRepository implements BitrixOutboundOpReposi
             ->whereBetween('created_at', [$from, $to])
             ->count();
     }
+
+    public function conflictsSince(CarbonImmutable $from, int $limit): Collection
+    {
+        return BitrixOutboundOp::with(['user', 'task', 'project'])
+            ->where('status', OutboundOpStatus::Conflict->value)
+            ->where('created_at', '>=', $from)
+            ->latest('id')
+            ->limit($limit)
+            ->get();
+    }
 }

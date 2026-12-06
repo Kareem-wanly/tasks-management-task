@@ -4,13 +4,20 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Http\Resources\Concerns\DescribesBitrixLink;
 use App\Models\Task;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin Task */
+/**
+ * @mixin Task
+ *
+ * @property Task $resource
+ */
 final class TaskResource extends JsonResource
 {
+    use DescribesBitrixLink;
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
@@ -26,6 +33,7 @@ final class TaskResource extends JsonResource
             'allow_time_tracking' => (bool) $this->allow_time_tracking,
             'time_estimate' => (int) $this->time_estimate,
             'time_spent' => (int) $this->time_spent,
+            'bitrix' => $this->bitrixLink($this->resource, $this->bitrix_task_id, self::BITRIX_TASK_PATH),
             'project' => new ProjectResource($this->whenLoaded('project')),
             'assignee' => new UserResource($this->whenLoaded('assignee')),
             'creator' => new UserResource($this->whenLoaded('creator')),

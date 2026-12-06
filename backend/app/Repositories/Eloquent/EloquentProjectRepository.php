@@ -24,7 +24,7 @@ final class EloquentProjectRepository implements ProjectRepositoryInterface
 
     private const SORTS = ['created_at', 'updated_at', 'start_date', 'due_date', 'title'];
 
-    private const WITH_MEMBERS = ['owner', 'members'];
+    private const WITH_MEMBERS = ['owner', 'members', 'latestBitrixOp'];
 
     /** @return LengthAwarePaginator<int, Project> */
     public function paginateAccessible(User $user, ProjectFiltersDTO $filters, int $perPage): LengthAwarePaginator
@@ -51,7 +51,7 @@ final class EloquentProjectRepository implements ProjectRepositoryInterface
         }
 
         // The same counts as the project page, so list rows draw the progress bar.
-        return $query->with('owner')
+        return $query->with(['owner', 'latestBitrixOp'])
             ->withCount(['members', ...$this->taskCounts()])
             ->paginate($perPage);
     }

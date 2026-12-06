@@ -8,7 +8,9 @@ use App\DTOs\Bitrix\BitrixSyncStatusDTO;
 use App\DTOs\Bitrix\StartBitrixSyncDTO;
 use App\Exceptions\Bitrix\BitrixSyncAlreadyRunningException;
 use App\Exceptions\Bitrix\BitrixSyncFailureClosedException;
+use App\Models\BitrixOutboundOp;
 use App\Models\BitrixSyncFailure;
+use Illuminate\Support\Collection;
 
 /**
  * Step 5.1: the sync status page. Shows how the Bitrix24 sync stands and
@@ -33,4 +35,12 @@ interface BitrixSyncStatusServiceInterface
      * @throws BitrixSyncAlreadyRunningException An import retry while a sync runs or waits in the queue.
      */
     public function retry(BitrixSyncFailure $failure): BitrixSyncFailure;
+
+    /**
+     * Our changes of the last $days days that someone changed in Bitrix24
+     * right after us, newest first (at most CONFLICTS_LIMIT).
+     *
+     * @return Collection<int, BitrixOutboundOp>
+     */
+    public function conflicts(int $days): Collection;
 }
