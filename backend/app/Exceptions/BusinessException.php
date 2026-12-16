@@ -35,6 +35,16 @@ abstract class BusinessException extends RuntimeException
     }
 
     /**
+     * HTTP headers of the response (e.g. Retry-After).
+     *
+     * @return array<string, string>
+     */
+    public function headers(): array
+    {
+        return [];
+    }
+
+    /**
      * Further keys of the JSON body (e.g. 'success' => false).
      *
      * @return array<string, mixed>

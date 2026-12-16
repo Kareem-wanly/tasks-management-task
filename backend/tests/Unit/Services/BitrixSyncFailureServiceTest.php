@@ -12,12 +12,16 @@ use App\Repositories\Contracts\BitrixSyncFailureRepositoryInterface;
 use App\Repositories\Contracts\FailedJobRepositoryInterface;
 use App\Services\BitrixSyncFailureService;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\ConcurrencyErrorDetector;
+use Illuminate\Database\LostConnectionDetector;
+use Illuminate\Database\QueryException;
+use Illuminate\Queue\TimeoutExceededException;
 
 beforeEach(function (): void {
     CarbonImmutable::setTestNow('2026-11-26 10:00:00');
     $this->repository = Mockery::mock(BitrixSyncFailureRepositoryInterface::class);
     $this->failedJobs = Mockery::mock(FailedJobRepositoryInterface::class);
-    $this->service = new BitrixSyncFailureService($this->repository, $this->failedJobs);
+    $this->service = new BitrixSyncFailureService($this->repository, $this->failedJobs, new LostConnectionDetector, new ConcurrencyErrorDetector);
 });
 
 afterEach(fn () => CarbonImmutable::setTestNow());
@@ -118,6 +122,20 @@ it('stores what is safe to show: redacted Bitrix text, our own messages, only th
         ->and($this->service->describe(new TimerRunningOnAnotherTaskException))->toBe('Your timer is running on another task. Stop it there.')
         ->and($this->service->describe($leak))->toBe('Internal error (RuntimeException). See the application log.')
         ->and($this->service->describe(null))->toBe('Unknown error');
+});
+
+it('says in plain words when the database or the time limit stopped the work, quoting no SQL', function (): void {
+    $down = new QueryException('mysql', 'select * from `bitrix_sync_cursors` where `entity` = ?', ['projects'],
+        new PDOException('SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it'));
+    $deadlock = new QueryException('mysql', "update `tasks` set `title` = 'Secret plan'", [],
+        new PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock'));
+
+    expect($this->service->describe($down))->toBe('The database was unavailable. Sync will continue on its next run.')
+        ->and($this->service->describe($deadlock))->toBe('The database was busy (deadlock). The next run will retry.')
+        ->and($this->service->describe(new TimeoutExceededException('App\Jobs\Bitrix\ImportBitrixTasksJob has timed out.')))
+        ->toBe('Took longer than its time limit and was stopped. The next run will retry.')
+        ->and($this->service->describe(new QueryException('mysql', "insert into `users` (`email`) values ('a@b.test')", [], new PDOException('SQLSTATE[23000]: duplicate'))))
+        ->toBe('Internal error (QueryException). See the application log.');
 });
 
 it('gives an open failure the outer job\'s failed_jobs row, without counting another attempt', function (): void {

@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 use App\Exceptions\Bitrix\BitrixException;
 use App\Exceptions\BusinessException;
+use App\Exceptions\Database\DatabaseUnavailableException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Contracts\Database\LostConnectionDetector;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -57,7 +60,21 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
-            return response()->json($e->body(), $e->status());
+            return response()->json($e->body(), $e->status(), $e->headers());
+        });
+
+        // The database is down (stopped, restarting): a plain 503 instead of the driver's text,
+        // which can quote SQL and data (SEC-5). Still logged in full; only the answer changes.
+        $exceptions->render(function (Throwable $e, Request $request) {
+            $isDatabaseError = $e instanceof QueryException || $e instanceof PDOException;
+            if (! $isDatabaseError || ! ($request->is('api/*') || $request->expectsJson())
+                || ! resolve(LostConnectionDetector::class)->causedByLostConnection($e)) {
+                return null;
+            }
+
+            $unavailable = DatabaseUnavailableException::duringRequest();
+
+            return response()->json($unavailable->body(), $unavailable->status(), $unavailable->headers());
         });
 
     })->create();
