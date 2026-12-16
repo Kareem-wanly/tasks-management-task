@@ -9,11 +9,15 @@ use App\Enums\BitrixSyncOperation;
 use App\Exceptions\Bitrix\BitrixException;
 use App\Exceptions\Bitrix\BitrixSyncFailureClosedException;
 use App\Exceptions\BusinessException;
+use App\Exceptions\Database\DatabaseUnavailableException;
 use App\Models\BitrixSyncFailure;
 use App\Repositories\Contracts\BitrixSyncFailureRepositoryInterface;
 use App\Repositories\Contracts\FailedJobRepositoryInterface;
 use App\Services\Contracts\BitrixSyncFailureServiceInterface;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Database\ConcurrencyErrorDetector;
+use Illuminate\Contracts\Database\LostConnectionDetector;
+use Illuminate\Queue\TimeoutExceededException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -29,6 +33,8 @@ final readonly class BitrixSyncFailureService implements BitrixSyncFailureServic
     public function __construct(
         private BitrixSyncFailureRepositoryInterface $failures,
         private FailedJobRepositoryInterface $failedJobs,
+        private LostConnectionDetector $lostConnection,
+        private ConcurrencyErrorDetector $concurrencyError,
     ) {}
 
     public function describe(?Throwable $exception): string
@@ -39,11 +45,13 @@ final readonly class BitrixSyncFailureService implements BitrixSyncFailureServic
 
         // SEC-5: Bitrix errors keep their technical text with tokens and secrets cut out (the
         // user-facing one speaks of "your change", wrong for background work); our other
-        // exceptions are written for people; anything else (a QueryException quotes data) shows its class only.
+        // exceptions are written for people; known infrastructure failures get a plain
+        // sentence; anything else (a QueryException quotes data) shows its class only.
         $message = match (true) {
             $exception instanceof BitrixException => BitrixException::redactSecrets($exception->getMessage()),
             $exception instanceof BusinessException => $exception->publicMessage(),
-            default => sprintf('Internal error (%s). See the application log.', class_basename($exception)),
+            default => $this->describeInfrastructure($exception)
+                ?? sprintf('Internal error (%s). See the application log.', class_basename($exception)),
         };
 
         return mb_strimwidth($message === '' ? 'Unknown error' : $message, 0, self::MAX_ERROR_LENGTH, '…');
@@ -133,6 +141,17 @@ final readonly class BitrixSyncFailureService implements BitrixSyncFailureServic
         }
 
         $this->close($failure, BitrixSyncFailureStatus::Dismissed);
+    }
+
+    /** A failure of the database or the queue worker, in words; null when it is none of those. */
+    private function describeInfrastructure(Throwable $exception): ?string
+    {
+        return match (true) {
+            $this->lostConnection->causedByLostConnection($exception) => DatabaseUnavailableException::duringSync()->publicMessage(),
+            $this->concurrencyError->causedByConcurrencyError($exception) => 'The database was busy (deadlock). The next run will retry.',
+            $exception instanceof TimeoutExceededException => 'Took longer than its time limit and was stopped. The next run will retry.',
+            default => null,
+        };
     }
 
     private function close(BitrixSyncFailure $failure, BitrixSyncFailureStatus $status): void

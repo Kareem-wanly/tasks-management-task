@@ -64,6 +64,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.error('Session restoration failed:', error);
       if (error instanceof ApiError && error.status === 401) {
         resetSession();
+      } else if (error instanceof ApiError && error.status > 0) {
+        // The server answered (e.g. 503 while the database is down): its message says what happened.
+        setStartupError(error.message);
       } else {
         setStartupError('Could not connect to the server. Please check your connection.');
       }
