@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Bitrix;
 
 use App\Enums\TaskMemberRole;
+use App\Events\TaskFinished;
 use App\Integrations\Bitrix24\Contracts\BitrixTaskMapperInterface;
 use App\Integrations\Bitrix24\Contracts\BitrixTaskResolverInterface;
 use App\Models\Task;
@@ -13,6 +14,7 @@ use App\Models\TaskStatus;
 use App\Repositories\Contracts\TaskLookupRepositoryInterface;
 use App\Repositories\Contracts\TaskRepositoryInterface;
 use App\Repositories\Contracts\UserRepositoryInterface;
+use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -28,6 +30,7 @@ final readonly class SyncBitrixTaskAction
         private TaskRepositoryInterface $tasks,
         private UserRepositoryInterface $users,
         private TaskLookupRepositoryInterface $lookups,
+        private Dispatcher $events,
     ) {}
 
     /**
@@ -47,12 +50,20 @@ final readonly class SyncBitrixTaskAction
             $this->tasks->restore($task);
         }
 
+        // A new task has no running timers, so only an open one we already had counts.
+        $wasOpen = $task->exists && $task->completed_at === null;
+
         $task->forceFill($this->keepCustomLookups($task, $attributes));
 
         // Save only real changes, so TaskObserver doesn't log an "updated"
         // entry on every import.
         if (! $task->exists || $task->isDirty()) {
             $this->tasks->save($task);
+        }
+
+        // Completed in Bitrix: stop our running timers on it, as Bitrix does.
+        if ($wasOpen && $task->completed_at !== null) {
+            $this->events->dispatch(new TaskFinished($task));
         }
 
         if (($members = $this->mapper->members($row)) !== null) {
