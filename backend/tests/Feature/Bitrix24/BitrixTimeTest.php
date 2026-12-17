@@ -6,6 +6,7 @@ namespace Tests\Feature\Bitrix24;
 
 use App\Integrations\Bitrix24\BitrixToken;
 use App\Jobs\Bitrix\ImportBitrixTimeJob;
+use App\Jobs\Bitrix\SyncBitrixTaskJob;
 use App\Models\Permission;
 use App\Models\Project;
 use App\Models\Role;
@@ -49,6 +50,9 @@ class BitrixTimeTest extends TestCase
 
     /** A single Bitrix method that answers "access denied" (e.g. 'tasks.task.start'). */
     private ?string $refusedMethod = null;
+
+    /** Bitrix status of task 15 as tasks.task.get returns it. */
+    private string $bitrixStatus = '3';
 
     protected function setUp(): void
     {
@@ -362,6 +366,25 @@ class BitrixTimeTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_a_task_completed_in_bitrix_stops_our_timers_on_it_once(): void
+    {
+        $this->postJson("/api/v1/tasks/{$this->task->id}/timer")->assertOk();
+        $this->travel(4)->minutes();
+
+        dispatch_sync(new SyncBitrixTaskJob(15));
+        $this->assertSame(1, RunningTimer::count(), 'Still open in Bitrix: the timer keeps running.');
+
+        $this->bitrixStatus = '5';
+        dispatch_sync(new SyncBitrixTaskJob(15));
+        dispatch_sync(new SyncBitrixTaskJob(15));
+
+        $this->assertSame('completed', $this->task->fresh()->status);
+        $this->assertSame(0, RunningTimer::count());
+        $this->assertSame(240, $this->task->fresh()->time_spent);
+        $this->assertCount(1, Http::recorded(fn (Request $r): bool => str_ends_with($r->url(), 'task.elapseditem.add.json')));
+        Http::assertSent(fn (Request $r): bool => str_ends_with($r->url(), 'task.elapseditem.add.json') && $r['auth'] === 'actor-access' && $r['ARFIELDS']['SECONDS'] === 240);
+    }
+
     public function test_the_nightly_pass_brings_in_every_tasks_time_log(): void
     {
         $this->entry(15, 5, 900);
@@ -406,6 +429,11 @@ class BitrixTimeTest extends TestCase
             'tasks.task.add' => ['task' => ['id' => '99', 'status' => '2']],
             'tasks.task.start' => ['task' => ['id' => (string) $data['taskId'], 'status' => '3']],
             'tasks.task.complete' => ['task' => ['id' => (string) $data['taskId'], 'status' => '5']],
+            'tasks.task.get' => ['task' => [
+                'id' => '15', 'title' => 'Task 15', 'status' => $this->bitrixStatus, 'priority' => '1', 'createdBy' => '5', 'responsibleId' => '5',
+                'groupId' => '3', 'allowTimeTracking' => 'Y', 'timeSpentInLogs' => (string) array_sum(array_column($mine(15), 'SECONDS')),
+                'closedDate' => $this->bitrixStatus === '5' ? '2026-12-17T10:00:00+00:00' : null,
+            ]],
             // Batch commands arrive as "method?query".
             'batch' => ['result' => array_map(function (string $cmd) use ($mine): array {
                 parse_str((string) parse_url($cmd, PHP_URL_QUERY), $params);
