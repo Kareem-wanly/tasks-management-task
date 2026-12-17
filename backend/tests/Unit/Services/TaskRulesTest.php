@@ -21,6 +21,7 @@ use App\Repositories\Contracts\TaskChecklistRepositoryInterface;
 use App\Repositories\Contracts\TaskLookupRepositoryInterface;
 use App\Repositories\Contracts\TaskRepositoryInterface;
 use App\Repositories\Contracts\TimeEntryRepositoryInterface;
+use App\Services\Contracts\TaskServiceInterface;
 use App\Services\TaskChecklistService;
 use App\Services\TaskLookupService;
 use App\Services\TaskTimeService;
@@ -70,7 +71,7 @@ it('stops a timer only on the task it runs on', function (): void {
     $entries = Mockery::mock(TimeEntryRepositoryInterface::class);
     $entries->shouldReceive('runningTimer')->andReturn((new RunningTimer)->forceFill(['task_id' => 99]));
     $entries->shouldNotReceive('create');
-    $service = new TaskTimeService($entries, Mockery::mock(TaskRepositoryInterface::class), Mockery::mock(BitrixTimeRepositoryInterface::class), resolve(SyncBitrixTimeLogAction::class));
+    $service = new TaskTimeService($entries, Mockery::mock(TaskRepositoryInterface::class), Mockery::mock(BitrixTimeRepositoryInterface::class), resolve(SyncBitrixTimeLogAction::class), Mockery::mock(TaskServiceInterface::class));
 
     expect(fn (): App\DTOs\Task\TimeLogDTO => $service->stopTimer(userWithRoles(), (new Task)->forceFill(['id' => 1]), new StopTimerDTO))
         ->toThrow(TimerRunningOnAnotherTaskException::class);

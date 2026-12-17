@@ -47,11 +47,13 @@ export default function TaskTimerButton({ taskId, log, time }: TaskTimerButtonPr
           </span>
           <span className="font-mono tabular-nums">{formatClock(elapsed)}</span>
         </Button>
-      ) : (
-        <Button type="button" variant="outline" className="w-full" disabled={time.isPending || !log.can_log} onClick={time.start}>
+      ) : log.can_start_timer ? (
+        <Button type="button" variant="outline" className="w-full" disabled={time.isPending} onClick={time.start}>
           <PlayIcon />
           Start timer
         </Button>
+      ) : (
+        <p className="text-xs text-muted-foreground">Reopen the task to start its timer.</p>
       )}
       {elsewhere && (
         <p className="text-xs text-muted-foreground">

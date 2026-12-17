@@ -34,7 +34,18 @@ interface TaskServiceInterface
 
     public function update(User $actor, Task $task, UpdateTaskDTO $data): Task;
 
+    /**
+     * Fires TaskFinished when the task reaches a closing status, so its running
+     * timers stop and log their time, as Bitrix24's "Complete" does.
+     */
     public function changeStatus(User $actor, Task $task, ChangeTaskStatusDTO $data): Task;
+
+    /**
+     * Work began on the task (its timer started): a pending task moves to
+     * "In progress", as in Bitrix24. Any other status is kept. The actor's
+     * right to log time is enough; a Bitrix refusal throws.
+     */
+    public function startWork(User $actor, Task $task): void;
 
     public function delete(User $actor, Task $task): void;
 

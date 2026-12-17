@@ -10,7 +10,6 @@ use App\DTOs\Task\TimeLogDTO;
 use App\Models\Task;
 use App\Models\TaskElapsedItem;
 use App\Models\User;
-use Illuminate\Support\Facades\Log;
 
 interface TaskTimeServiceInterface
 {
@@ -23,8 +22,19 @@ interface TaskTimeServiceInterface
 
     public function delete(User $actor, TaskElapsedItem $entry): TimeLogDTO;
 
-    /** Starts the actor's timer here; a timer running on another task is stopped and logged. */
+    /**
+     * Starts the actor's timer here; a timer running on another task is stopped
+     * and logged. As in Bitrix24: refused on a completed task, and a pending
+     * task moves to "In progress".
+     */
     public function startTimer(User $actor, Task $task): TimeLogDTO;
+
+    /**
+     * The task was completed: every timer on it stops and logs its time in
+     * its owner's name, as Bitrix24's "Complete" does. A timer whose time
+     * Bitrix refuses keeps running (logged as a warning), so no time is lost.
+     */
+    public function stopTimersOn(Task $task): void;
 
     /** Stops the actor's timer on this task; a second stop (double click, other tab) changes nothing. */
     public function stopTimer(User $actor, Task $task, StopTimerDTO $stop): TimeLogDTO;

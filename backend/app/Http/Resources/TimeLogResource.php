@@ -34,6 +34,8 @@ final class TimeLogResource extends JsonResource
                 'time_estimate' => (int) $task->time_estimate,
                 'time_spent' => (int) $task->time_spent,
                 'can_log' => $this->viewer($request)->can('logTime', $task),
+                // As in Bitrix24, a completed task has no timer until reopened (time can still be added).
+                'can_start_timer' => $task->completed_at === null && $this->viewer($request)->can('logTime', $task),
                 // The caller's timer, on this task or another.
                 'timer' => $log->timer ? [
                     'task_id' => $log->timer->task_id,

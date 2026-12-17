@@ -41,6 +41,8 @@ export interface TimeLog {
   time_estimate: number;
   time_spent: number;
   can_log: boolean;
+  /** False on a completed task: as in Bitrix24, it has no timer until reopened (time can still be added). */
+  can_start_timer: boolean;
   /** The caller's running timer, on this task or another. */
   timer: { task_id: number; task_title: string | null; started_at: string } | null;
   /** Set when starting this timer stopped (and logged) one on another task. */

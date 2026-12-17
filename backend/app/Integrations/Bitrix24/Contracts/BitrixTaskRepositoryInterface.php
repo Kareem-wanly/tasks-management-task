@@ -22,6 +22,9 @@ interface BitrixTaskRepositoryInterface
     /** Bitrix STATUS "Pending", the status of a new task. */
     public const STATUS_PENDING = 2;
 
+    /** Bitrix STATUS "In progress"; starting the timer on a pending task moves it here. */
+    public const STATUS_IN_PROGRESS = 3;
+
     /** Bitrix PRIORITY "Normal". */
     public const DEFAULT_PRIORITY = 1;
 
