@@ -35,6 +35,13 @@ interface TimeEntryRepositoryInterface
     /** The user's running timer, with its task (id, title). */
     public function runningTimer(User $user): ?RunningTimer;
 
+    /**
+     * Everyone's running timers on the task, with their users.
+     *
+     * @return Collection<int, RunningTimer>
+     */
+    public function runningTimersOn(Task $task): Collection;
+
     public function startTimer(User $user, Task $task): RunningTimer;
 
     public function deleteTimer(RunningTimer $timer): void;

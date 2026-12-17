@@ -47,6 +47,9 @@ class BitrixTimeTest extends TestCase
     /** null, 'unreachable' or 'refuse'. */
     private ?string $failure = null;
 
+    /** A single Bitrix method that answers "access denied" (e.g. 'tasks.task.start'). */
+    private ?string $refusedMethod = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -63,11 +66,12 @@ class BitrixTimeTest extends TestCase
             if ($this->failure === 'unreachable') {
                 throw new ConnectionException('timed out');
             }
-            if ($this->failure === 'refuse') {
+            $method = basename(parse_url($request->url(), PHP_URL_PATH), '.json');
+            if ($this->failure === 'refuse' || $this->refusedMethod === $method) {
                 return Http::response(['error' => 'ACCESS_DENIED', 'error_description' => 'Access denied'], 403);
             }
 
-            return Http::response(['result' => $this->bitrix(basename(parse_url($request->url(), PHP_URL_PATH), '.json'), $request->data())]);
+            return Http::response(['result' => $this->bitrix($method, $request->data())]);
         });
         Sanctum::actingAs($this->actor);
     }
@@ -237,6 +241,125 @@ class BitrixTimeTest extends TestCase
         $this->deleteJson("/api/v1/time-entries/{$actorsEntry->id}")->assertForbidden();
     }
 
+    public function test_starting_the_timer_on_a_pending_task_starts_the_task_as_in_bitrix(): void
+    {
+        $this->postJson("/api/v1/tasks/{$this->task->id}/timer")->assertOk()->assertJsonPath('meta.timer.task_id', $this->task->id);
+
+        $this->assertSame('in_progress', $this->task->fresh()->status);
+        Http::assertSent(fn (Request $r): bool => str_ends_with($r->url(), 'tasks.task.start.json') && $r['taskId'] === 15 && $r['auth'] === 'actor-access');
+    }
+
+    public function test_an_accomplice_without_status_rights_starts_the_task_with_the_timer(): void
+    {
+        $viewOnly = Role::create(['name' => 'Viewer', 'display_name' => 'Viewer', 'description' => 'x']);
+        $viewOnly->permissions()->sync(Permission::where('name', 'tasks.view')->pluck('id'));
+        $accomplice = $this->user(7, 'assignee', $viewOnly);
+        $this->task->accomplices()->sync([$accomplice->id]);
+        Sanctum::actingAs($accomplice);
+
+        $this->patchJson("/api/v1/tasks/{$this->task->id}/status", ['status' => 'in_progress'])->assertForbidden();
+        $this->postJson("/api/v1/tasks/{$this->task->id}/timer")->assertOk();
+
+        $this->assertSame('in_progress', $this->task->fresh()->status);
+        Http::assertSent(fn (Request $r): bool => str_ends_with($r->url(), 'tasks.task.start.json') && $r['auth'] === 'assignee-access');
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function statusesTheTimerKeeps(): iterable
+    {
+        yield 'in progress' => ['in_progress'];
+        yield 'pending review' => ['review'];
+        yield 'deferred' => ['deferred'];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('statusesTheTimerKeeps')]
+    public function test_the_timer_leaves_every_other_status_as_it_is(string $status): void
+    {
+        $this->task->forceFill(['status' => $status])->save();
+
+        $this->postJson("/api/v1/tasks/{$this->task->id}/timer")->assertOk();
+
+        $this->assertSame($status, $this->task->fresh()->status);
+        Http::assertNotSent(fn (Request $r): bool => str_contains($r->url(), 'tasks.task.'));
+    }
+
+    public function test_the_timer_still_runs_when_bitrix_refuses_to_start_the_task(): void
+    {
+        $this->refusedMethod = 'tasks.task.start';
+
+        $this->postJson("/api/v1/tasks/{$this->task->id}/timer")->assertOk()->assertJsonPath('meta.timer.task_id', $this->task->id);
+
+        $this->assertSame('todo', $this->task->fresh()->status);
+        $this->assertSame(1, RunningTimer::count());
+    }
+
+    public function test_a_completed_task_has_no_timer_until_reopened_but_takes_time_by_hand(): void
+    {
+        $this->task->forceFill(['status' => 'completed', 'completed_at' => now()])->save();
+
+        $this->getJson("/api/v1/tasks/{$this->task->id}/time")
+            ->assertJsonPath('meta.can_log', true)
+            ->assertJsonPath('meta.can_start_timer', false);
+        $this->postJson("/api/v1/tasks/{$this->task->id}/timer")
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'Reopen the task to start its timer.');
+        $this->assertSame(0, RunningTimer::count());
+
+        $this->postJson("/api/v1/tasks/{$this->task->id}/time", ['hours' => 0, 'minutes' => 30])->assertOk()->assertJsonPath('meta.time_spent', 1800);
+    }
+
+    public function test_completing_the_task_stops_every_timer_on_it_and_logs_each_in_its_owners_name(): void
+    {
+        $viewOnly = Role::create(['name' => 'Viewer', 'display_name' => 'Viewer', 'description' => 'x']);
+        $assignee = $this->user(7, 'assignee', $viewOnly);
+        $this->task->forceFill(['assigned_to' => $assignee->id])->save();
+        $this->postJson("/api/v1/tasks/{$this->task->id}/timer");
+        Sanctum::actingAs($assignee);
+        $this->postJson("/api/v1/tasks/{$this->task->id}/timer");
+        $this->travel(10)->minutes();
+
+        Sanctum::actingAs($this->actor);
+        $this->patchJson("/api/v1/tasks/{$this->task->id}/status", ['status' => 'completed'])->assertOk();
+
+        $this->assertSame(0, RunningTimer::count());
+        $this->assertSame(1200, $this->task->fresh()->time_spent);
+        foreach (['actor-access', 'assignee-access'] as $token) {
+            Http::assertSent(fn (Request $r): bool => str_ends_with($r->url(), 'task.elapseditem.add.json') && $r['auth'] === $token && $r['ARFIELDS']['SECONDS'] === 600);
+        }
+    }
+
+    public function test_a_timer_whose_time_bitrix_refuses_keeps_running_and_the_task_still_completes(): void
+    {
+        $this->postJson("/api/v1/tasks/{$this->task->id}/timer");
+        $this->travel(5)->minutes();
+        $this->refusedMethod = 'task.elapseditem.add';
+
+        $this->patchJson("/api/v1/tasks/{$this->task->id}/status", ['status' => 'completed'])->assertOk()->assertJsonPath('data.status', 'completed');
+
+        $this->assertSame(1, RunningTimer::count());
+    }
+
+    public function test_a_local_task_follows_the_same_rules_without_bitrix(): void
+    {
+        $local = Project::forceCreate(['title' => 'Local', 'status' => 'active', 'owner_id' => $this->actor->id]);
+        $task = Task::forceCreate([
+            'title' => 'Local task', 'status' => 'todo', 'priority' => 'medium', 'project_id' => $local->id,
+            'created_by' => $this->actor->id, 'assigned_to' => $this->actor->id, 'allow_time_tracking' => true,
+        ]);
+
+        $this->postJson("/api/v1/tasks/{$task->id}/timer")->assertOk();
+        $this->assertSame('in_progress', $task->fresh()->status);
+        $this->travel(3)->minutes();
+
+        $this->patchJson("/api/v1/tasks/{$task->id}/status", ['status' => 'completed'])->assertOk();
+
+        $this->assertSame(0, RunningTimer::count());
+        $this->assertSame(180, $task->fresh()->time_spent);
+        Http::assertNothingSent();
+    }
+
     public function test_the_nightly_pass_brings_in_every_tasks_time_log(): void
     {
         $this->entry(15, 5, 900);
@@ -279,6 +402,8 @@ class BitrixTimeTest extends TestCase
                 return true;
             })(),
             'tasks.task.add' => ['task' => ['id' => '99', 'status' => '2']],
+            'tasks.task.start' => ['task' => ['id' => (string) $data['taskId'], 'status' => '3']],
+            'tasks.task.complete' => ['task' => ['id' => (string) $data['taskId'], 'status' => '5']],
             // Batch commands arrive as "method?query".
             'batch' => ['result' => array_map(function (string $cmd) use ($mine): array {
                 parse_str((string) parse_url($cmd, PHP_URL_QUERY), $params);

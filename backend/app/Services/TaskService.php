@@ -11,6 +11,7 @@ use App\DTOs\Task\UpdateTaskDTO;
 use App\Enums\OutboundOpAction;
 use App\Enums\OutboundOpEntity;
 use App\Enums\SystemRole;
+use App\Events\TaskFinished;
 use App\Exceptions\Bitrix\BitrixException;
 use App\Integrations\Bitrix24\BitrixFingerprint;
 use App\Integrations\Bitrix24\Contracts\BitrixTaskRepositoryInterface;
@@ -24,6 +25,7 @@ use App\Repositories\Contracts\TaskRepositoryInterface;
 use App\Services\Contracts\TaskLookupServiceInterface;
 use App\Services\Contracts\TaskServiceInterface;
 use App\Services\Contracts\UserServiceInterface;
+use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use LogicException;
@@ -42,6 +44,7 @@ final readonly class TaskService implements TaskServiceInterface
         private BitrixTaskRepositoryInterface $bitrixTasks,
         private BitrixOutboundOpRepositoryInterface $ops,
         private BitrixFingerprint $fingerprints,
+        private Dispatcher $events,
     ) {}
 
     /** @return LengthAwarePaginator<int, Task> */
@@ -87,8 +90,7 @@ final readonly class TaskService implements TaskServiceInterface
     public function update(User $actor, Task $task, UpdateTaskDTO $data): Task
     {
         $task->fill($data->toArray());
-        $this->updateInBitrix($actor, $task);
-        $this->tasks->save($task);
+        $this->saveAndAnnounce($actor, $task);
 
         return $this->tasks->freshForDetail($task, $actor);
     }
@@ -96,10 +98,25 @@ final readonly class TaskService implements TaskServiceInterface
     public function changeStatus(User $actor, Task $task, ChangeTaskStatusDTO $data): Task
     {
         $task->status = $data->status;
-        $this->updateInBitrix($actor, $task);
-        $this->tasks->save($task);
+        $this->saveAndAnnounce($actor, $task);
 
         return $this->tasks->freshForDetail($task, $actor);
+    }
+
+    public function startWork(User $actor, Task $task): void
+    {
+        $pending = $this->lookups->bitrixIdForKey(TaskStatus::class, $task->status);
+        if ($pending === null || $this->bitrixTasks->normalizeStatus($pending) !== BitrixTaskRepositoryInterface::STATUS_PENDING) {
+            return;
+        }
+
+        $inProgress = $this->lookups->keyForBitrix(TaskStatus::class, BitrixTaskRepositoryInterface::STATUS_IN_PROGRESS);
+        if ($inProgress === null) {
+            return;
+        }
+
+        $task->status = $inProgress;
+        $this->saveAndAnnounce($actor, $task);
     }
 
     public function delete(User $actor, Task $task): void
@@ -197,6 +214,22 @@ final readonly class TaskService implements TaskServiceInterface
         if ($changed !== [] || $task->isDirty('status')) {
             $task->bitrix_synced_at = now();
             $this->recordOutbound($actor, $task, OutboundOpAction::Update);
+        }
+    }
+
+    /**
+     * Bitrix first, then here; a task that just reached a closing status (the
+     * repository sets completed_at) is announced, so its running timers stop.
+     */
+    private function saveAndAnnounce(User $actor, Task $task): void
+    {
+        $wasFinished = $task->getOriginal('completed_at') !== null;
+
+        $this->updateInBitrix($actor, $task);
+        $this->tasks->save($task);
+
+        if (! $wasFinished && $task->completed_at !== null) {
+            $this->events->dispatch(new TaskFinished($task));
         }
     }
 

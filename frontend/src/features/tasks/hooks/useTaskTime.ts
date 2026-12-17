@@ -58,8 +58,9 @@ export default function useTaskTime(taskId: number): TaskTimeControl {
     },
     successMessage: (_: TimeLog, change) => MESSAGES[change.kind],
     errorMessage: 'Failed to update the time log.',
-    // Another task's log changes when its timer is stopped by this one.
-    invalidate: [queryKeys.tasks.lists],
+    // Another task's log changes when its timer is stopped by this one; starting the timer
+    // moves a pending task to "In progress", so the open task reloads too.
+    invalidate: [queryKeys.tasks.lists, queryKeys.tasks.detail(taskId)],
     onSuccess: (log, change) => {
       queryClient.setQueryData<TimeLog>(key, log);
       change.onDone?.();

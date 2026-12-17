@@ -9,6 +9,7 @@ use App\DTOs\Task\StopTimerDTO;
 use App\DTOs\Task\TimeEntryDTO;
 use App\DTOs\Task\TimeLogDTO;
 use App\Exceptions\Bitrix\BitrixException;
+use App\Exceptions\Task\TimerOnFinishedTaskException;
 use App\Exceptions\Task\TimerRunningOnAnotherTaskException;
 use App\Exceptions\Task\TimerStartedElsewhereException;
 use App\Integrations\Bitrix24\Contracts\BitrixTimeRepositoryInterface;
@@ -18,6 +19,7 @@ use App\Models\TaskElapsedItem;
 use App\Models\User;
 use App\Repositories\Contracts\TaskRepositoryInterface;
 use App\Repositories\Contracts\TimeEntryRepositoryInterface;
+use App\Services\Contracts\TaskServiceInterface;
 use App\Services\Contracts\TaskTimeServiceInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Log;
@@ -40,6 +42,7 @@ final readonly class TaskTimeService implements TaskTimeServiceInterface
         private TaskRepositoryInterface $tasks,
         private BitrixTimeRepositoryInterface $bitrixTime,
         private SyncBitrixTimeLogAction $timeSync,
+        private TaskServiceInterface $taskService,
     ) {}
 
     /** The log, fresh from Bitrix; our last copy when Bitrix can't be reached. */
@@ -105,6 +108,9 @@ final readonly class TaskTimeService implements TaskTimeServiceInterface
     public function startTimer(User $actor, Task $task): TimeLogDTO
     {
         $this->ensureTracking($task);
+        if ($task->completed_at !== null) {
+            throw new TimerOnFinishedTaskException;
+        }
 
         $running = $this->entries->runningTimer($actor);
         $stopped = null;
@@ -120,7 +126,27 @@ final readonly class TaskTimeService implements TaskTimeServiceInterface
             }
         }
 
+        $this->startWork($actor, $task);
+
         return $this->current($actor, $task, stoppedTask: $stopped);
+    }
+
+    public function stopTimersOn(Task $task): void
+    {
+        foreach ($this->entries->runningTimersOn($task) as $timer) {
+            // Timers go with their user (cascade), so an owner is always there; the check is for the types.
+            if (! $timer->user instanceof User) {
+                continue;
+            }
+
+            try {
+                $this->stopRunning($timer->user, $timer, null);
+            } catch (BitrixException $e) {
+                Log::warning('Timer not stopped with its completed task: Bitrix24 refused the time.', [
+                    'task_id' => $task->id, 'user_id' => $timer->user_id, 'error' => BitrixException::redactSecrets($e->getMessage()),
+                ]);
+            }
+        }
     }
 
     /** Stops the actor's timer on this task; a second stop (double click, other tab) changes nothing. */
@@ -185,6 +211,21 @@ final readonly class TaskTimeService implements TaskTimeServiceInterface
 
         $this->entries->create($task, $actor->id, $seconds, $comment);
         $this->entries->updateTaskTotal($task);
+    }
+
+    /**
+     * The timer runs whatever happens to the status: a refusal of "start" in
+     * Bitrix (or an employee not signed in with Bitrix) is only logged.
+     */
+    private function startWork(User $actor, Task $task): void
+    {
+        try {
+            $this->taskService->startWork($actor, $task);
+        } catch (BitrixException $e) {
+            Log::warning('Timer started, but the task stayed in its status: Bitrix24 refused to start it.', [
+                'task_id' => $task->id, 'user_id' => $actor->id, 'error' => BitrixException::redactSecrets($e->getMessage()),
+            ]);
+        }
     }
 
     private function ensureTracking(Task $task): void

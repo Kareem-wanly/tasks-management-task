@@ -179,6 +179,18 @@ arch('observers are thin')
     ->toHaveSuffix('Observer')
     ->not->toUse(['App\Repositories', 'App\Integrations', 'App\Jobs', 'Illuminate\Support\Facades\DB']);
 
+// Listeners are entry points too (ARC-12): one service call each.
+arch('listeners are thin')
+    ->expect('App\Listeners')
+    ->toBeFinal()
+    ->toHaveSuffix('Listener')
+    ->not->toUse(['App\Repositories', 'App\Integrations', 'App\Jobs', 'Illuminate\Support\Facades\DB']);
+
+arch('events are immutable')
+    ->expect('App\Events')
+    ->toBeFinal()
+    ->toBeReadonly();
+
 // --- Bitrix24 (external API data source, ARC-15) ---
 arch('only the gateways talk to external HTTP')
     ->expect(['Illuminate\Support\Facades\Http', 'Illuminate\Http\Client\Factory'])
