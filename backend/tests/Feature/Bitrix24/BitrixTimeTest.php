@@ -50,6 +50,9 @@ class BitrixTimeTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // The tests travel in time and check durations or windows: a second ticking
+        // between a request and travel() would shift them, so the clock is frozen.
+        $this->freezeSecond();
         config(['bitrix.portal' => 'portal.test']);
         $this->seed(RolesAndPermissionsSeeder::class);
 
