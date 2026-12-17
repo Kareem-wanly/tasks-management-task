@@ -11,6 +11,7 @@ use App\DTOs\Task\UpdateTaskDTO;
 use App\Enums\OutboundOpAction;
 use App\Enums\OutboundOpEntity;
 use App\Enums\SystemRole;
+use App\Events\TaskDeleting;
 use App\Events\TaskFinished;
 use App\Exceptions\Bitrix\BitrixException;
 use App\Integrations\Bitrix24\BitrixFingerprint;
@@ -121,6 +122,8 @@ final readonly class TaskService implements TaskServiceInterface
 
     public function delete(User $actor, Task $task): void
     {
+        // Before Bitrix deletes it: Bitrix takes no time on a deleted task.
+        $this->events->dispatch(new TaskDeleting($task));
         $this->deleteInBitrix($actor, $task);
         $this->tasks->delete($task);
     }

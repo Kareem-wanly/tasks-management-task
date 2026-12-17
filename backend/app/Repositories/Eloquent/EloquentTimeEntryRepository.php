@@ -53,6 +53,11 @@ final class EloquentTimeEntryRepository implements TimeEntryRepositoryInterface
         return RunningTimer::with('user')->where('task_id', $task->id)->get();
     }
 
+    public function deleteRunningTimersOn(Task $task): int
+    {
+        return RunningTimer::where('task_id', $task->id)->toBase()->delete();
+    }
+
     public function startTimer(User $user, Task $task): RunningTimer
     {
         return RunningTimer::create(['user_id' => $user->id, 'task_id' => $task->id, 'started_at' => now()]);

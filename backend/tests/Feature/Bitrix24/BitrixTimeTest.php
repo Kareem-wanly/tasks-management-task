@@ -14,7 +14,9 @@ use App\Models\RunningTimer;
 use App\Models\Task;
 use App\Models\TaskElapsedItem;
 use App\Models\User;
+use App\Repositories\Contracts\ProjectRepositoryInterface;
 use App\Repositories\Contracts\TimeEntryRepositoryInterface;
+use App\Services\Contracts\TaskServiceInterface;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -383,6 +385,54 @@ class BitrixTimeTest extends TestCase
         $this->assertSame(240, $this->task->fresh()->time_spent);
         $this->assertCount(1, Http::recorded(fn (Request $r): bool => str_ends_with($r->url(), 'task.elapseditem.add.json')));
         Http::assertSent(fn (Request $r): bool => str_ends_with($r->url(), 'task.elapseditem.add.json') && $r['auth'] === 'actor-access' && $r['ARFIELDS']['SECONDS'] === 240);
+    }
+
+    public function test_deleting_a_task_logs_its_timers_time_before_bitrix_deletes_it(): void
+    {
+        $this->freezeSecond();
+        $this->postJson("/api/v1/tasks/{$this->task->id}/timer")->assertOk();
+        $this->travel(5)->minutes();
+
+        $this->deleteJson("/api/v1/tasks/{$this->task->id}")->assertSuccessful();
+
+        $this->assertSame(0, RunningTimer::count());
+        $methods = Http::recorded()->map(fn (array $pair): string => basename(parse_url($pair[0]->url(), PHP_URL_PATH), '.json'))->all();
+        $logged = array_search('task.elapseditem.add', $methods, true);
+        $this->assertNotFalse($logged);
+        $this->assertGreaterThan($logged, array_search('tasks.task.delete', $methods, true), 'Time is logged before Bitrix deletes the task.');
+        Http::assertSent(fn (Request $r): bool => str_ends_with($r->url(), 'task.elapseditem.add.json') && $r['auth'] === 'actor-access' && $r['ARFIELDS']['SECONDS'] === 300);
+    }
+
+    public function test_a_timer_whose_time_bitrix_refuses_is_dropped_with_its_deleted_task(): void
+    {
+        $this->postJson("/api/v1/tasks/{$this->task->id}/timer")->assertOk();
+        $this->travel(5)->minutes();
+        $this->refusedMethod = 'task.elapseditem.add';
+
+        $this->deleteJson("/api/v1/tasks/{$this->task->id}")->assertSuccessful();
+
+        $this->assertSoftDeleted($this->task);
+        $this->assertSame(0, RunningTimer::count(), 'A restored task must not bring back a timer that ran while it was deleted.');
+    }
+
+    public function test_a_task_gone_from_bitrix_drops_its_timers_without_logging(): void
+    {
+        $this->postJson("/api/v1/tasks/{$this->task->id}/timer")->assertOk();
+        $this->travel(5)->minutes();
+
+        resolve(TaskServiceInterface::class)->removeGoneFromBitrix($this->task);
+
+        $this->assertSame(0, RunningTimer::count());
+        Http::assertNotSent(fn (Request $r): bool => str_ends_with($r->url(), 'task.elapseditem.add.json'));
+    }
+
+    public function test_deleting_a_project_drops_the_timers_on_its_tasks(): void
+    {
+        $this->postJson("/api/v1/tasks/{$this->task->id}/timer")->assertOk();
+
+        resolve(ProjectRepositoryInterface::class)->delete($this->project);
+
+        $this->assertSame(0, RunningTimer::count());
     }
 
     public function test_the_nightly_pass_brings_in_every_tasks_time_log(): void

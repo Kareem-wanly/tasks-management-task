@@ -42,6 +42,9 @@ interface TimeEntryRepositoryInterface
      */
     public function runningTimersOn(Task $task): Collection;
 
+    /** Deletes the timers still running on the task; returns how many. */
+    public function deleteRunningTimersOn(Task $task): int;
+
     public function startTimer(User $user, Task $task): RunningTimer;
 
     public function deleteTimer(RunningTimer $timer): void;
