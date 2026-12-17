@@ -312,6 +312,8 @@ class BitrixTimeTest extends TestCase
 
     public function test_completing_the_task_stops_every_timer_on_it_and_logs_each_in_its_owners_name(): void
     {
+        // Both timers start in the same second, or one could run a second longer.
+        $this->freezeSecond();
         $viewOnly = Role::create(['name' => 'Viewer', 'display_name' => 'Viewer', 'description' => 'x']);
         $assignee = $this->user(7, 'assignee', $viewOnly);
         $this->task->forceFill(['assigned_to' => $assignee->id])->save();
