@@ -36,6 +36,12 @@ interface TaskTimeServiceInterface
      */
     public function stopTimersOn(Task $task): void;
 
+    /**
+     * The task is gone: drops the timers still running on it, unlogged (a
+     * deleted task takes no time). A timer whose time was lost is warned about.
+     */
+    public function dropTimersOn(Task $task): void;
+
     /** Stops the actor's timer on this task; a second stop (double click, other tab) changes nothing. */
     public function stopTimer(User $actor, Task $task, StopTimerDTO $stop): TimeLogDTO;
 }

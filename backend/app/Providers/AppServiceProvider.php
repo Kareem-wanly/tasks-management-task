@@ -12,6 +12,7 @@ use App\Models\TaskStatus;
 use App\Models\User;
 use App\Observers\ProjectObserver;
 use App\Observers\TaskObserver;
+use App\Observers\TaskTimerObserver;
 use App\Policies\TaskLookupPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -42,7 +43,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(TaskPriority::class, TaskLookupPolicy::class);
 
         Project::observe(ProjectObserver::class);
-        Task::observe(TaskObserver::class);
+        Task::observe([TaskObserver::class, TaskTimerObserver::class]);
 
     }
 }

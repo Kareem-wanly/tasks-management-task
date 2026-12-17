@@ -142,10 +142,19 @@ final readonly class TaskTimeService implements TaskTimeServiceInterface
             try {
                 $this->stopRunning($timer->user, $timer, null);
             } catch (BitrixException $e) {
-                Log::warning('Timer not stopped with its completed task: Bitrix24 refused the time.', [
+                Log::warning('Timer not stopped with its task: Bitrix24 refused the time.', [
                     'task_id' => $task->id, 'user_id' => $timer->user_id, 'error' => BitrixException::redactSecrets($e->getMessage()),
                 ]);
             }
+        }
+    }
+
+    public function dropTimersOn(Task $task): void
+    {
+        $dropped = $this->entries->deleteRunningTimersOn($task);
+
+        if ($dropped > 0) {
+            Log::warning('Running timers dropped with their deleted task; their time was not logged.', ['task_id' => $task->id, 'timers' => $dropped]);
         }
     }
 
