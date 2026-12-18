@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import AppLayout from '@/components/layout/AppLayout';
 import useHotkeys from '@/hooks/useHotkeys';
+import { SyncAlertBanner, useSyncAlerts } from '@/features/sync';
 import { emitAppEvent, useAppEvent } from '@/lib/appEvents';
 import { useAuth } from '@/lib/auth/AuthContext';
 import MobileNav from './MobileNav';
@@ -33,6 +34,7 @@ export default function AppShell() {
   // Stay mounted after the first open so closing can animate
   const [paletteUsed, setPaletteUsed] = useState(false);
   const [newTaskUsed, setNewTaskUsed] = useState(false);
+  const syncProblems = useSyncAlerts();
 
   const togglePalette = (open?: boolean) => {
     setPaletteUsed(true);
@@ -67,6 +69,8 @@ export default function AppShell() {
   return (
     <AppLayout
       bottomNav={<MobileNav />}
+      banner={<SyncAlertBanner count={syncProblems} />}
+      navBadges={{ '/sync': syncProblems }}
       overlays={
         <>
           <Suspense fallback={null}>

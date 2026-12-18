@@ -16,7 +16,12 @@ import NavLinkItem from './NavLinkItem';
 import UserMenu from './UserMenu';
 import { NAV_GROUPS } from './navItems';
 
-export default function AppSidebar() {
+interface AppSidebarProps {
+  /** Counts shown next to links, by path. */
+  badges?: Record<string, number>;
+}
+
+export default function AppSidebar({ badges }: AppSidebarProps) {
   const { can } = useAuth();
   const side = document.documentElement.dir === 'rtl' ? 'right' : 'left';
 
@@ -44,7 +49,7 @@ export default function AppSidebar() {
             <SidebarGroupContent>
               <SidebarMenu className="gap-1">
                 {group.items.map((item) => (
-                  <NavLinkItem key={item.to} item={item} />
+                  <NavLinkItem key={item.to} item={item} badge={badges?.[item.to]} />
                 ))}
               </SidebarMenu>
             </SidebarGroupContent>

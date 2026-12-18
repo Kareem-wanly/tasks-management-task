@@ -7,10 +7,12 @@ import type { NavItem } from './navItems';
 
 interface NavLinkItemProps {
   item: NavItem;
+  /** A count that needs attention (e.g. open sync problems); hidden when 0. */
+  badge?: number;
 }
 
 /** Sidebar link; the active one carries the shared card pill and brand dot, which glide between items. */
-export default function NavLinkItem({ item }: NavLinkItemProps) {
+export default function NavLinkItem({ item, badge = 0 }: NavLinkItemProps) {
   const Icon = item.icon;
 
   return (
@@ -35,6 +37,14 @@ export default function NavLinkItem({ item }: NavLinkItemProps) {
               <span className="relative flex-1 truncate transition-[opacity,translate] duration-300 ease-luxe group-data-[collapsible=icon]:-translate-x-1.5 group-data-[collapsible=icon]:opacity-0 rtl:group-data-[collapsible=icon]:translate-x-1.5">
                 {item.label}
               </span>
+              {badge > 0 && (
+                <span
+                  aria-label={`${badge} need attention`}
+                  className="relative min-w-5 rounded-full bg-destructive px-1.5 text-center text-[11px] leading-5 font-medium text-white group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:end-0.5 group-data-[collapsible=icon]:top-0.5 group-data-[collapsible=icon]:size-2 group-data-[collapsible=icon]:min-w-0 group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:text-[0px]"
+                >
+                  {badge}
+                </span>
+              )}
               {isActive && (
                 <motion.span
                   layoutId="nav-dot"

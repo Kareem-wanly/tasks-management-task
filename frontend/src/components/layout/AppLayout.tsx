@@ -13,19 +13,24 @@ interface AppLayoutProps {
   overlays?: ReactNode;
   /** Fixed bottom navigation for small screens. */
   bottomNav?: ReactNode;
+  /** App-wide notice above every page (e.g. Bitrix24 sync problems). */
+  banner?: ReactNode;
+  /** Counts shown next to sidebar links, by path. */
+  navBadges?: Record<string, number>;
 }
 
-export default function AppLayout({ overlays, bottomNav }: AppLayoutProps) {
+export default function AppLayout({ overlays, bottomNav, banner, navBadges }: AppLayoutProps) {
   const { pathname } = useLocation();
   const outlet = useOutlet();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   return (
     <SidebarProvider>
-      <AppSidebar />
+      <AppSidebar badges={navBadges} />
       <SidebarInset>
         <div ref={scrollRef} className="relative h-svh overflow-y-auto md:h-full">
           <TopBar scrollRef={scrollRef} />
+          {banner}
           <main className={cn('mx-auto w-full max-w-7xl px-4 py-6 md:px-8 md:py-8', bottomNav && 'pb-24 md:pb-8')}>
             <AnimatePresence mode="wait" initial={false}>
               <PageTransition key={pathname}>
