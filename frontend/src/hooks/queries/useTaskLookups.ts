@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import taskLookupsApi from '@/api/taskLookupsApi';
 import { queryKeys } from '@/api/queryKeys';
-import { TASK_DONE_STATUS, TASK_REOPEN_STATUS, isTone, type Tone } from '@/constants/statuses';
-import type { TaskPriority, TaskPriorityOption, TaskStatus, TaskStatusOption } from '@/types/api';
+import { BITRIX_REVIEW_STATUS, TASK_DONE_STATUS, TASK_REOPEN_STATUS, isTone, type Tone } from '@/constants/statuses';
+import type { Task, TaskPriority, TaskPriorityOption, TaskStatus, TaskStatusOption } from '@/types/api';
 
 export interface LookupOption {
   value: string;
@@ -14,6 +14,8 @@ export interface TaskLookups {
   statuses: TaskStatusOption[];
   priorities: TaskPriorityOption[];
   statusOptions: LookupOption[];
+  /** The statuses this task can move to: no "Pending review" when it has no review step (it keeps its current one). */
+  statusOptionsFor: (task: Pick<Task, 'status' | 'can_review'>) => LookupOption[];
   priorityOptions: LookupOption[];
   statusLabel: (key: TaskStatus) => string;
   priorityLabel: (key: TaskPriority) => string;
@@ -66,6 +68,8 @@ export default function useTaskLookups(): TaskLookups {
     statuses,
     priorities,
     statusOptions: toOptions(statuses),
+    statusOptionsFor: (task) =>
+      toOptions(statuses.filter((s) => task.can_review || s.key === task.status || s.bitrix_id !== BITRIX_REVIEW_STATUS)),
     priorityOptions: toOptions(priorities),
     statusLabel: (key) => status(key)?.name ?? humanize(key),
     priorityLabel: (key) => priorityOf(key)?.name ?? humanize(key),

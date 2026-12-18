@@ -25,6 +25,9 @@ interface BitrixTaskRepositoryInterface
     /** Bitrix STATUS "In progress"; starting the timer on a pending task moves it here. */
     public const STATUS_IN_PROGRESS = 3;
 
+    /** "Pending review": exists only on tasks with TASK_CONTROL. */
+    public const STATUS_AWAITING_CONTROL = 4;
+
     /** Bitrix PRIORITY "Normal". */
     public const DEFAULT_PRIORITY = 1;
 

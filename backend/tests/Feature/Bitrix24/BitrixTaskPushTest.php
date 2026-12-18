@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature\Bitrix24;
 
 use App\Integrations\Bitrix24\BitrixToken;
+use App\Integrations\Bitrix24\Contracts\BitrixTaskMapperInterface;
+use App\Integrations\Bitrix24\Mappers\BitrixTaskMapper;
 use App\Models\Project;
 use App\Models\Role;
 use App\Models\Task;
@@ -150,6 +152,58 @@ class BitrixTaskPushTest extends TestCase
         $this->patchJson("/api/v1/tasks/{$task->id}/status", ['status' => 'completed'])->assertOk()->assertJsonPath('data.status', 'completed');
 
         $this->assertSame(['tasks.task.approve'], $this->calls());
+    }
+
+    public function test_review_is_refused_on_a_task_without_a_review_step_in_bitrix(): void
+    {
+        $task = $this->bitrixTask(['status' => 'in_progress']);
+        Sanctum::actingAs($this->actor);
+
+        $this->getJson("/api/v1/tasks/{$task->id}")->assertJsonPath('data.can_review', false);
+        // Bitrix would close it: "complete" has no review step without TASK_CONTROL.
+        $this->patchJson("/api/v1/tasks/{$task->id}/status", ['status' => 'review'])
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'This task has no review step in Bitrix24. Turn on the review after completion in its Bitrix24 settings, or complete it.');
+        $this->putJson("/api/v1/tasks/{$task->id}", ['status' => 'review'])->assertUnprocessable();
+        $this->postJson("/api/v1/projects/{$this->project->id}/tasks", ['title' => 'New', 'status' => 'review'])->assertUnprocessable();
+
+        $this->assertSame([], $this->calls());
+        $this->assertSame('in_progress', $task->fresh()->status);
+        $this->assertSame(1, Task::count());
+    }
+
+    public function test_review_goes_through_on_a_task_with_task_control(): void
+    {
+        $this->completeStatus = '4';
+        $task = $this->bitrixTask(['status' => 'in_progress', 'task_control' => true]);
+        Sanctum::actingAs($this->actor);
+
+        $this->getJson("/api/v1/tasks/{$task->id}")->assertJsonPath('data.can_review', true);
+        $this->patchJson("/api/v1/tasks/{$task->id}/status", ['status' => 'review'])->assertOk()->assertJsonPath('data.status', 'review');
+
+        $this->assertSame(['tasks.task.complete'], $this->calls());
+    }
+
+    public function test_other_statuses_and_local_tasks_are_not_limited(): void
+    {
+        $task = $this->bitrixTask(['status' => 'in_progress']);
+        $local = Project::forceCreate(['title' => 'Local', 'status' => 'active', 'owner_id' => $this->actor->id]);
+        $localTask = $this->bitrixTask(['project_id' => $local->id, 'bitrix_task_id' => null]);
+        Sanctum::actingAs($this->actor);
+
+        $this->patchJson("/api/v1/tasks/{$task->id}/status", ['status' => 'completed'])->assertOk();
+        $this->getJson("/api/v1/tasks/{$localTask->id}")->assertJsonPath('data.can_review', true);
+        $this->patchJson("/api/v1/tasks/{$localTask->id}/status", ['status' => 'review'])->assertOk()->assertJsonPath('data.status', 'review');
+    }
+
+    public function test_task_control_is_read_from_bitrix(): void
+    {
+        $mapper = resolve(BitrixTaskMapperInterface::class);
+        $row = ['id' => '100', 'title' => 'T', 'status' => '3', 'priority' => '1'];
+
+        $this->assertTrue($mapper->attributes([...$row, 'taskControl' => 'Y'])['task_control']);
+        $this->assertFalse($mapper->attributes([...$row, 'taskControl' => 'N'])['task_control']);
+        $this->assertContains('TASK_CONTROL', BitrixTaskMapper::SELECT);
     }
 
     public function test_delete_removes_the_task_in_bitrix(): void

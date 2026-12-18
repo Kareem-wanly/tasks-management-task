@@ -6,7 +6,7 @@ import TextField from '@/components/form/TextField';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import useTaskLookups from '@/hooks/queries/useTaskLookups';
-import type { ProjectOption, UserOption } from '@/types/api';
+import type { ProjectOption, Task, UserOption } from '@/types/api';
 import { NO_PROJECT, type TaskFormValues } from '../schemas';
 import DueDateField from './DueDateField';
 
@@ -22,6 +22,8 @@ interface TaskFormFieldsProps {
   assigneeDisabled: boolean;
   projectDueDate?: string | null;
   disabled: boolean;
+  /** The task being edited: limits the statuses it can move to. */
+  task?: Task | null;
 }
 
 // Select items can't use '' as a value
@@ -37,8 +39,9 @@ export default function TaskFormFields({
   assigneeDisabled,
   projectDueDate,
   disabled,
+  task = null,
 }: TaskFormFieldsProps) {
-  const { statusOptions, priorityOptions } = useTaskLookups();
+  const { statusOptions, statusOptionsFor, priorityOptions } = useTaskLookups();
 
   return (
     <FieldGroup className="gap-4">
@@ -75,7 +78,7 @@ export default function TaskFormFields({
       />
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField control={control} name="status" label="Status" options={statusOptions} disabled={disabled} />
+        <SelectField control={control} name="status" label="Status" options={task ? statusOptionsFor(task) : statusOptions} disabled={disabled} />
         <SelectField control={control} name="priority" label="Priority" options={priorityOptions} disabled={disabled} />
       </div>
 

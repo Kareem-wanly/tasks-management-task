@@ -11,7 +11,7 @@ use Carbon\CarbonImmutable;
  * columns. People and project come back as Bitrix IDs; the resolver turns
  * them into ours.
  *
- * @phpstan-type TaskAttributes array{bitrix_task_id: int, title: string, description: string|null, status: string|null, priority: string|null, due_date: CarbonImmutable|null, allow_time_tracking: bool, time_estimate: int, time_spent: int, completed_at: CarbonImmutable|null, created_at?: CarbonImmutable}
+ * @phpstan-type TaskAttributes array{bitrix_task_id: int, title: string, description: string|null, status: string|null, priority: string|null, due_date: CarbonImmutable|null, allow_time_tracking: bool, task_control: bool, time_estimate: int, time_spent: int, completed_at: CarbonImmutable|null, created_at?: CarbonImmutable}
  */
 interface BitrixTaskMapperInterface
 {

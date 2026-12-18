@@ -24,6 +24,7 @@ final class TaskResource extends JsonResource
             'is_overdue' => $this->is_overdue,
             'completed_at' => $this->completed_at?->toISOString(),
             'allow_time_tracking' => (bool) $this->allow_time_tracking,
+            'can_review' => $this->allowsReview(),
             'time_estimate' => (int) $this->time_estimate,
             'time_spent' => (int) $this->time_spent,
             'project' => new ProjectResource($this->whenLoaded('project')),

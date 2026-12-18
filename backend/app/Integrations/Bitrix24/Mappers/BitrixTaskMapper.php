@@ -22,7 +22,7 @@ use Carbon\CarbonImmutable;
 final readonly class BitrixTaskMapper implements BitrixTaskMapperInterface
 {
     /** The fields tasks.task.list must select for this mapper. */
-    public const SELECT = ['ID', 'TITLE', 'DESCRIPTION', 'STATUS', 'PRIORITY', 'RESPONSIBLE_ID', 'CREATED_BY', 'GROUP_ID', 'DEADLINE', 'CREATED_DATE', 'CLOSED_DATE', 'ACCOMPLICES', 'AUDITORS', 'PARENT_ID', 'ALLOW_TIME_TRACKING', 'TIME_ESTIMATE', 'TIME_SPENT_IN_LOGS'];
+    public const SELECT = ['ID', 'TITLE', 'DESCRIPTION', 'STATUS', 'PRIORITY', 'RESPONSIBLE_ID', 'CREATED_BY', 'GROUP_ID', 'DEADLINE', 'CREATED_DATE', 'CLOSED_DATE', 'ACCOMPLICES', 'AUDITORS', 'PARENT_ID', 'ALLOW_TIME_TRACKING', 'TASK_CONTROL', 'TIME_ESTIMATE', 'TIME_SPENT_IN_LOGS'];
 
     /** Bitrix defaults, used when a value has no row of ours. */
     private const DEFAULT_STATUS = 2;
@@ -53,6 +53,7 @@ final readonly class BitrixTaskMapper implements BitrixTaskMapperInterface
                 ?? $this->lookups->keyForBitrix(TaskPriority::class, self::DEFAULT_PRIORITY),
             'due_date' => $row->localDateOrNull('deadline'),
             'allow_time_tracking' => ($task['allowTimeTracking'] ?? 'N') === 'Y',
+            'task_control' => ($task['taskControl'] ?? 'N') === 'Y',
             'time_estimate' => $row->intOrNull('timeEstimate') ?? 0,
             'time_spent' => $row->intOrNull('timeSpentInLogs') ?? 0,
             'completed_at' => $row->localDateOrNull('closedDate'),
