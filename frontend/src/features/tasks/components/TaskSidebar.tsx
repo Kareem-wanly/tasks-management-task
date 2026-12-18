@@ -34,7 +34,7 @@ export default function TaskSidebar({ task, members, status, quick }: TaskSideba
   const canEdit = can('tasks.update');
   const canChangeStatus = can('tasks.change_status') || canEdit;
   const canAssign = can('tasks.assign');
-  const { statusOptions, priorityOptions, priorityLabel, priorityTone, isFinal } = useTaskLookups();
+  const { statusOptionsFor, priorityOptions, priorityLabel, priorityTone, isFinal } = useTaskLookups();
   const done = isFinal(task.status);
   // The server flag doesn't know about an optimistic status change until the refetch
   const isOverdue = task.is_overdue && !done;
@@ -52,7 +52,7 @@ export default function TaskSidebar({ task, members, status, quick }: TaskSideba
           {canChangeStatus ? (
             <InlineSelect
               value={task.status}
-              options={statusOptions}
+              options={statusOptionsFor(task)}
               ariaLabel="Task status"
               pending={status.isPending}
               onChange={(value) => status.change(task, value)}

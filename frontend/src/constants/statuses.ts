@@ -39,6 +39,9 @@ export const PROJECT_STATUS_TONES: Record<ProjectStatus, Tone> = {
   archived: 'neutral',
 };
 
+/** Bitrix24's "Pending review" status (awaiting control): a task status mapped to it needs task.can_review. */
+export const BITRIX_REVIEW_STATUS = 4;
+
 /** Statuses that are "live" and get a pinging dot. */
 export function isLiveStatus(status: string): boolean {
   return status === 'in_progress';

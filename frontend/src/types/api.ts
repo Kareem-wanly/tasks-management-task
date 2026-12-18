@@ -112,6 +112,8 @@ export interface Task {
   allow_time_tracking: boolean;
   time_estimate: number;
   time_spent: number;
+  /** False on a Bitrix24 task without a review step (TASK_CONTROL): "Pending review" would close it. */
+  can_review: boolean;
   project?: Pick<Project, 'id' | 'title'> & Partial<Project>;
   assignee?: User | null;
   creator?: User | null;

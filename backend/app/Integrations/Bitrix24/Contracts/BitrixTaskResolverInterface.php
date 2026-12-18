@@ -11,7 +11,7 @@ use Carbon\CarbonImmutable;
  * without saving anything. Used to save the task, and to compare it with our
  * own change coming back (echo check).
  *
- * @phpstan-type ResolvedTask array{bitrix_task_id: int, title: string, description: string|null, status: string|null, priority: string|null, due_date: CarbonImmutable|null, allow_time_tracking: bool, time_estimate: int, time_spent: int, completed_at: CarbonImmutable|null, created_at?: CarbonImmutable, project_id: int|null, parent_id: int|null, created_by: int, assigned_to: int|null}
+ * @phpstan-type ResolvedTask array{bitrix_task_id: int, title: string, description: string|null, status: string|null, priority: string|null, due_date: CarbonImmutable|null, allow_time_tracking: bool, task_control: bool, time_estimate: int, time_spent: int, completed_at: CarbonImmutable|null, created_at?: CarbonImmutable, project_id: int|null, parent_id: int|null, created_by: int, assigned_to: int|null}
  */
 interface BitrixTaskResolverInterface
 {

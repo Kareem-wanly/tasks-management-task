@@ -14,6 +14,7 @@ use App\Enums\SystemRole;
 use App\Events\TaskDeleting;
 use App\Events\TaskFinished;
 use App\Exceptions\Bitrix\BitrixException;
+use App\Exceptions\Task\ReviewNotEnabledException;
 use App\Integrations\Bitrix24\BitrixFingerprint;
 use App\Integrations\Bitrix24\Contracts\BitrixTaskRepositoryInterface;
 use App\Models\Project;
@@ -82,6 +83,7 @@ final readonly class TaskService implements TaskServiceInterface
         // Step 4.4: tasks made here track time from the start.
         $task->allow_time_tracking ??= true;
 
+        $this->ensureReviewAllowed($task);
         $this->createInBitrix($actor, $task);
         $this->tasks->save($task);
 
@@ -91,6 +93,7 @@ final readonly class TaskService implements TaskServiceInterface
     public function update(User $actor, Task $task, UpdateTaskDTO $data): Task
     {
         $task->fill($data->toArray());
+        $this->ensureReviewAllowed($task);
         $this->saveAndAnnounce($actor, $task);
 
         return $this->tasks->freshForDetail($task, $actor);
@@ -99,6 +102,7 @@ final readonly class TaskService implements TaskServiceInterface
     public function changeStatus(User $actor, Task $task, ChangeTaskStatusDTO $data): Task
     {
         $task->status = $data->status;
+        $this->ensureReviewAllowed($task);
         $this->saveAndAnnounce($actor, $task);
 
         return $this->tasks->freshForDetail($task, $actor);
@@ -251,6 +255,19 @@ final readonly class TaskService implements TaskServiceInterface
      * Bitrix's final status is what we keep, except that a custom status of
      * ours sending the same Bitrix value stays as chosen.
      */
+    /** Bitrix would close, not review, a task without TASK_CONTROL: refuse before anything is sent. */
+    private function ensureReviewAllowed(Task $task): void
+    {
+        if (! $task->isDirty('status') || $task->allowsReview()) {
+            return;
+        }
+
+        $target = $this->lookups->bitrixIdForKey(TaskStatus::class, $task->status);
+        if ($target !== null && $this->bitrixTasks->normalizeStatus($target) === BitrixTaskRepositoryInterface::STATUS_AWAITING_CONTROL) {
+            throw new ReviewNotEnabledException;
+        }
+    }
+
     private function applyStatusInBitrix(User $actor, Task $task, int $current): void
     {
         $target = $this->bitrixStatus($task->status);

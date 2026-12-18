@@ -112,6 +112,7 @@ export default function TaskFormDialog({ open, onOpenChange, projectId = null, t
         canAssign={canAssign}
         assigneeDisabled={!selectedProjectId && !withoutProject}
         projectDueDate={project.data?.due_date}
+        task={task}
         disabled={save.isPending}
       />
 

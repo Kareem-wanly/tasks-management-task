@@ -21,6 +21,7 @@ use LogicException;
  * @property CarbonImmutable|null $due_date
  * @property CarbonImmutable|null $completed_at
  * @property CarbonImmutable|null $bitrix_synced_at
+ * @property bool $task_control Bitrix24's TASK_CONTROL: the task has a review step.
  */
 class Task extends Model
 {
@@ -34,6 +35,7 @@ class Task extends Model
         'priority',
         'due_date',
         'allow_time_tracking',
+        'task_control',
         'time_estimate',
         'completed_at',
         'project_id',
@@ -171,6 +173,15 @@ class Task extends Model
         return $this->bitrix_task_id !== null && $this->syncsWithBitrix();
     }
 
+    /** Can go to "Pending review": always here, in Bitrix24 only with TASK_CONTROL. */
+    public function allowsReview(): bool
+    {
+        // A new task goes to Bitrix if its project does; a saved one only once linked.
+        $inBitrix = $this->exists ? $this->isInBitrix() : $this->syncsWithBitrix();
+
+        return ! $inBitrix || $this->task_control;
+    }
+
     /** The Bitrix24 task ID; only for a task already in Bitrix24 (see isInBitrix()). */
     public function bitrixId(): int
     {
@@ -201,6 +212,7 @@ class Task extends Model
             'bitrix_synced_at' => 'datetime',
             'bitrix_chat_id' => 'integer',
             'allow_time_tracking' => 'boolean',
+            'task_control' => 'boolean',
             'time_estimate' => 'integer',
             'time_spent' => 'integer',
         ];
