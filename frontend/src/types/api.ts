@@ -45,6 +45,8 @@ export interface User {
   /** Profile photo and job title from Bitrix24; null for local-only users. */
   avatar_url?: string | null;
   position?: string | null;
+  /** Linked to a Bitrix24 account: the only people a Bitrix24 task can be assigned to. */
+  is_bitrix_user?: boolean;
   /** Role names; only present when roles were loaded. */
   roles?: string[];
   /** Only on /me, /login and /register. */
@@ -74,6 +76,7 @@ export interface UserOption {
   id: number;
   name: string;
   email: string;
+  is_bitrix_user?: boolean;
 }
 
 export interface Project {
@@ -89,6 +92,8 @@ export interface Project {
   tasks_count?: number;
   completed_tasks_count?: number;
   in_progress_tasks_count?: number;
+  /** Its tasks go to Bitrix24: the assignee must be a Bitrix24 user. */
+  needs_bitrix_assignee?: boolean;
   created_at: string | null;
   updated_at: string | null;
 }
@@ -114,6 +119,8 @@ export interface Task {
   time_spent: number;
   /** False on a Bitrix24 task without a review step (TASK_CONTROL): "Pending review" would close it. */
   can_review: boolean;
+  /** In Bitrix24: always has an assignee, and only a Bitrix24 user. */
+  needs_bitrix_assignee: boolean;
   project?: Pick<Project, 'id' | 'title'> & Partial<Project>;
   assignee?: User | null;
   creator?: User | null;

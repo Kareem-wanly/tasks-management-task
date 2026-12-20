@@ -24,6 +24,8 @@ interface TaskFormFieldsProps {
   disabled: boolean;
   /** The task being edited: limits the statuses it can move to. */
   task?: Task | null;
+  /** Text of the "no assignee" choice; null hides it (a Bitrix24 task must keep one). */
+  unassignedLabel?: string | null;
 }
 
 // Select items can't use '' as a value
@@ -40,6 +42,7 @@ export default function TaskFormFields({
   projectDueDate,
   disabled,
   task = null,
+  unassignedLabel = 'Unassigned',
 }: TaskFormFieldsProps) {
   const { statusOptions, statusOptionsFor, priorityOptions } = useTaskLookups();
 
@@ -97,7 +100,7 @@ export default function TaskFormFields({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
+                {unassignedLabel !== null && <SelectItem value={UNASSIGNED}>{unassignedLabel}</SelectItem>}
                 {members.map((m) => (
                   <SelectItem key={m.id} value={String(m.id)}>
                     {m.name} ({m.email})

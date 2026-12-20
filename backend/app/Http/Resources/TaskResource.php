@@ -25,6 +25,8 @@ final class TaskResource extends JsonResource
             'completed_at' => $this->completed_at?->toISOString(),
             'allow_time_tracking' => (bool) $this->allow_time_tracking,
             'can_review' => $this->allowsReview(),
+            // A Bitrix24 task always has a responsible person, and only a Bitrix24 user.
+            'needs_bitrix_assignee' => $this->isInBitrix(),
             'time_estimate' => (int) $this->time_estimate,
             'time_spent' => (int) $this->time_spent,
             'project' => new ProjectResource($this->whenLoaded('project')),

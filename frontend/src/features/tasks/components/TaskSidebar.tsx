@@ -13,6 +13,7 @@ import { useAuth } from '@/lib/auth/AuthContext';
 import { cn } from '@/lib/utils';
 import { formatDateOnly, formatTimestampDate } from '@/utils/format';
 import type { Task, User } from '@/types/api';
+import { assigneeChoices } from '../assignees';
 import type { TaskQuickUpdate } from '../hooks/useTaskQuickUpdate';
 import type { TaskStatusControl } from '../hooks/useTaskStatus';
 import DetailRow from './DetailRow';
@@ -40,9 +41,11 @@ export default function TaskSidebar({ task, members, status, quick }: TaskSideba
   const isOverdue = task.is_overdue && !done;
   const isMember = user !== null && members.some((m) => m.id === user.id);
 
+  // A Bitrix24 task keeps an assignee, and only a Bitrix24 user
+  const bitrixOnly = task.needs_bitrix_assignee;
   const assigneeOptions = [
-    { value: UNASSIGNED, label: 'Unassigned' },
-    ...members.map((m) => ({ value: String(m.id), label: m.name })),
+    ...(bitrixOnly ? [] : [{ value: UNASSIGNED, label: 'Unassigned' }]),
+    ...assigneeChoices(members, bitrixOnly, task.assignee?.id ?? null).map((m) => ({ value: String(m.id), label: m.name })),
   ];
 
   return (
