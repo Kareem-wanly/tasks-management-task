@@ -68,11 +68,11 @@ it('answers a user read or change with the user', function (string $method, stri
     'deactivate' => ['PATCH', '/api/v1/users/{user}/active', ['active' => false], 'User deactivated'],
 ]);
 
-it('lists user options as id, name and email', function (): void {
+it('lists user options as id, name, email and whether they can take a Bitrix24 task', function (): void {
     $response = $this->getJson('/api/v1/users/options')->assertOk();
 
     expect(collect($response->json('data'))->firstWhere('id', $this->user->id))
-        ->toBe(['id' => $this->user->id, 'name' => $this->user->name, 'email' => $this->user->email]);
+        ->toBe(['id' => $this->user->id, 'name' => $this->user->name, 'email' => $this->user->email, 'is_bitrix_user' => $this->user->bitrix_user_id !== null]);
 });
 
 it('lists a user\'s roles and answers a role change with the user', function (): void {

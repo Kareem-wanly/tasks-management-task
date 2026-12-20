@@ -22,6 +22,8 @@ final class UserOptionResource extends JsonResource
             'id' => $this->resource->id,
             'name' => $this->resource->name,
             'email' => $this->resource->email,
+            // A task without a project goes to Bitrix24: only its users can take it.
+            'is_bitrix_user' => $this->resource->bitrix_user_id !== null,
         ];
     }
 }

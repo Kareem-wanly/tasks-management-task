@@ -15,6 +15,7 @@ import { useAuth } from '@/lib/auth/AuthContext';
 import { applyServerErrors } from '@/lib/forms';
 import { showActionToast } from '@/lib/toast/ToastContext';
 import type { Task, UserOption } from '@/types/api';
+import { assigneeChoices } from '../assignees';
 import { emptyTaskForm, newTaskFormSchema, NO_PROJECT, taskFormSchema, taskFormValues, toTaskInput, type TaskFormValues } from '../schemas';
 import TaskFormFields from './TaskFormFields';
 
@@ -62,10 +63,15 @@ export default function TaskFormDialog({ open, onOpenChange, projectId = null, t
   const candidates = noProject
     ? [task?.assignee, ...(userOptions.data ?? [])]
     : [project.data?.owner, ...(project.data?.members ?? [])];
-  const members: UserOption[] = [];
+  const unique: UserOption[] = [];
   for (const member of candidates) {
-    if (member && !members.some((m) => m.id === member.id)) members.push(member);
+    if (member && !unique.some((m) => m.id === member.id)) unique.push(member);
   }
+  // Goes to Bitrix24 (a task without a project does too): only its users can be assigned
+  const bitrixOnly = isEdit ? task.needs_bitrix_assignee : noProject || project.data?.needs_bitrix_assignee === true;
+  const members = assigneeChoices(unique, bitrixOnly, task?.assignee?.id ?? null);
+  // Bitrix24 makes the creator responsible when none is chosen; an existing task can't lose its assignee
+  const unassignedLabel = !bitrixOnly ? 'Unassigned' : isEdit ? null : 'Assign to me';
 
   const save = useApiMutation({
     mutationFn: (values: TaskFormValues) =>
@@ -113,6 +119,7 @@ export default function TaskFormDialog({ open, onOpenChange, projectId = null, t
         assigneeDisabled={!selectedProjectId && !withoutProject}
         projectDueDate={project.data?.due_date}
         task={task}
+        unassignedLabel={unassignedLabel}
         disabled={save.isPending}
       />
 

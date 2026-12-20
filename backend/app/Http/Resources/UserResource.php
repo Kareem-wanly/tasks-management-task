@@ -20,6 +20,8 @@ final class UserResource extends JsonResource
             'email' => $this->email,
             'avatar_url' => $this->avatar_url,
             'position' => $this->position ?: null,
+            // Only Bitrix24 users can be responsible for a Bitrix24 task.
+            'is_bitrix_user' => $this->bitrix_user_id !== null,
             'roles' => $this->whenLoaded('roles', fn () => $this->roles->pluck('name')),
 
             'effective_permissions' => $this->when(

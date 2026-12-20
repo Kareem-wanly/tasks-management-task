@@ -206,6 +206,30 @@ class BitrixTaskPushTest extends TestCase
         $this->assertContains('TASK_CONTROL', BitrixTaskMapper::SELECT);
     }
 
+    public function test_pickers_know_who_can_take_a_bitrix_task(): void
+    {
+        $localOnly = User::factory()->create(['name' => 'Local Only', 'bitrix_user_id' => null]);
+        $this->project->members()->attach($localOnly->id, ['role' => 'member']);
+        $local = Project::forceCreate(['title' => 'Local', 'status' => 'active', 'owner_id' => $this->actor->id]);
+        $task = $this->bitrixTask();
+        $localTask = $this->bitrixTask(['project_id' => $local->id, 'bitrix_task_id' => null]);
+        Sanctum::actingAs($this->actor);
+
+        $this->getJson("/api/v1/tasks/{$task->id}")->assertJsonPath('data.needs_bitrix_assignee', true);
+        $this->getJson("/api/v1/tasks/{$localTask->id}")->assertJsonPath('data.needs_bitrix_assignee', false);
+        $this->getJson("/api/v1/projects/{$local->id}")->assertJsonPath('data.needs_bitrix_assignee', false);
+        $members = collect($this->getJson("/api/v1/projects/{$this->project->id}")
+            ->assertJsonPath('data.needs_bitrix_assignee', true)
+            ->assertJsonPath('data.owner.is_bitrix_user', true)
+            ->json('data.members'))->pluck('is_bitrix_user', 'name');
+        $this->assertFalse($members['Local Only']);
+
+        $options = collect($this->getJson('/api/v1/users/options')->assertOk()->json('data'))->pluck('is_bitrix_user', 'id');
+        $this->assertTrue($options[$this->assignee->id]);
+        $this->assertFalse($options[$localOnly->id]);
+        $this->assertSame([], $this->calls());
+    }
+
     public function test_delete_removes_the_task_in_bitrix(): void
     {
         $task = $this->bitrixTask();

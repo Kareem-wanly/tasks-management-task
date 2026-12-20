@@ -37,7 +37,7 @@ final class EloquentUserRepository implements UserRepositoryInterface
     /** @return Collection<int, User> */
     public function activeOptions(int $limit): Collection
     {
-        return User::where('is_active', true)->orderBy('name')->limit($limit)->get(['id', 'name', 'email']);
+        return User::where('is_active', true)->orderBy('name')->limit($limit)->get(['id', 'name', 'email', 'bitrix_user_id']);
     }
 
     public function findByEmail(string $email): ?User
